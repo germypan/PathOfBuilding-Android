@@ -123,11 +123,40 @@ local function state(b,withTree)
     end
     if withTree then
         s.nodes={}
+        -- Export connector geometry from the pinned upstream tree, without fetching artwork.
+        local centers={}
         for id,n in pairs(spec.nodes) do
-            if finite(n.x) and finite(n.y) and type(id)=="number" and n.name then
+            for _,connection in ipairs(n.connections or {}) do
+                local q=spec.nodes[connection.id]
+                if q and id~=q.id and finite(n.x) and finite(n.y) and finite(q.x) and finite(q.y) then
+                    local cx,cy
+                    local orbit=connection.orbit or 0
+                    if orbit~=0 and spec.tree.orbitRadii[math.abs(orbit)+1] then
+                        local r=spec.tree.orbitRadii[math.abs(orbit)+1]*spec.tree.scaleImage
+                        local dx,dy=q.x-n.x,q.y-n.y
+                        local d=math.sqrt(dx*dx+dy*dy)
+                        if d>0 and d<2*r then
+                            local perp=math.sqrt(r*r-d*d/4)*(orbit>0 and 1 or -1)
+                            cx=n.x+dx/2+perp*dy/d
+                            cy=n.y+dy/2-perp*dx/d
+                        end
+                    elseif n.g and n.g==q.g and n.o==q.o and n.group then
+                        cx=n.group.x*spec.tree.scaleImage
+                        cy=n.group.y*spec.tree.scaleImage
+                    end
+                    if finite(cx) and finite(cy) then
+                        local lo,hi=math.min(id,q.id),math.max(id,q.id)
+                        centers[lo]=centers[lo] or {}
+                        centers[lo][tostring(hi)]={cx,cy}
+                    end
+                end
+            end
+        end
+        for id,n in pairs(spec.nodes) do
+            if finite(n.x) and finite(n.y) and type(id)=="number" and n.name and (not n.variantRequirement or spec:IsNodeVariantVisible(n)) then
                 local links={}
                 for _,other in ipairs(n.linked or {}) do if other.id and other.id>id then table.insert(links,other.id) end end
-                table.insert(s.nodes,{id=id,x=n.x,y=n.y,name=n.name,type=n.type or "",allocated=not not n.alloc,reachable=not not n.path,pathLength=n.path and #n.path or 0,free=n.isFreeAllocate~=nil,ascendancy=n.ascendancyName or "",stats=n.sd or {},links=links})
+                table.insert(s.nodes,{id=id,x=n.x,y=n.y,name=n.name,type=n.type or "",allocated=not not n.alloc,reachable=not not n.path,pathLength=n.path and #n.path or 0,free=n.isFreeAllocate~=nil,ascendancy=n.ascendancyName or "",stats=n.sd or {},links=links,arcCenters=centers[id] or {}})
             end
         end
         table.sort(s.nodes,function(a,b) return a.id<b.id end)

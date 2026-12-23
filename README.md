@@ -1,6 +1,6 @@
-# PoB2 Android Lab — 0.2.0 (candidate debug)
+# PoB2 Android Lab — 0.2.1 (candidate debug)
 
-Porting indipendente e non ufficiale per Android ARM64, offline, con il motore originale Path of Building 2 e interfaccia Android distinta. Il database e i moduli Lua originali sono acquisiti dalla revisione immutabile in `upstream.lock`; il renderer dell'albero passivo è GLES 2.0, senza artwork del gioco.
+Porting indipendente e non ufficiale per Android ARM64, offline, con il motore originale Path of Building 2 e interfaccia Android distinta. Il database e i moduli Lua originali sono acquisiti dalla revisione immutabile in `upstream.lock`; il renderer dell'albero passivo è GLES 2.0 con estetica originale dark fantasy, senza artwork proprietario del gioco.
 
 ## Funzionalità
 
@@ -8,7 +8,7 @@ Porting indipendente e non ufficiale per Android ARM64, offline, con il motore o
 - Importazione ed esportazione XML/codice compresso, nuove build, classe/ascendancy/livello, salvataggi locali.
 - Oggetti da testo, equipaggiamento, gemme e gruppi skill, selezione skill principale.
 - Configurazione nemico e resistenze; altre configurazioni importate conservate.
-- Albero con geometria e dati reali, zoom, pan, ricerca, allocazione/deallocazione e confronto numerico di un percorso senza applicarlo (calcolatore originale).
+- Albero con geometria e dati reali, collegamenti curvi, medaglioni procedurali originali per tipo di nodo, navigazione per classe, zoom, pan, ricerca, allocazione/deallocazione e confronto numerico (calcolatore originale).
 - Nessun accesso account, URL di importazione, aggiornamento dati remoto o telemetria.
 
 ## Compilazione Linux x86_64
@@ -30,7 +30,7 @@ GitHub Actions esegue preparazione dei dati, test, cross-build ARM64, compilazio
 
 ## Verifiche e limiti
 
-Vedere [risultati della 0.2.0](docs/VERIFICA-0.2.0.md). L'APK è una build debug, non un rilascio Play Store. I test su Linux e la compilazione ARM64 non dimostrano l'esecuzione su telefono reale: necessaria verifica sul dispositivo. I valori assenti/non finiti non sono inventati. Le versioni dei dati sono quelle incluse nel commit upstream, non necessariamente l'ultima patch del gioco. Non tutta la UI/compatibilità desktop è implementata. Le immagini del gioco e gli atlanti texture sono esclusi; l'albero usa forme geometriche originali.
+Vedere [risultati della 0.2.0](docs/VERIFICA-0.2.0.md) e [verifica grafica 0.2.1](docs/VERIFICA-0.2.1.md). L'APK è una build debug, non un rilascio Play Store. I test su Linux e la compilazione ARM64 non dimostrano l'esecuzione su telefono reale: necessaria verifica sul dispositivo. I valori assenti/non finiti non sono inventati. Le versioni dei dati sono quelle incluse nel commit upstream, non necessariamente l'ultima patch del gioco. Non tutta la UI/compatibilità desktop è implementata. Le immagini del gioco e gli atlanti texture sono esclusi; l'albero usa medaglioni e simboli geometrici originali. I simboli tematici sono indicativi; nome e statistiche effettive provengono dal motore.
 La chiave debug non è inclusa nel repository; una firma diversa richiede eventualmente disinstallazione della precedente versione.
 
 ## Licenze

@@ -3,6 +3,10 @@ package it.germypan.pobandroid;
 import android.app.*;
 import android.content.*;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
@@ -20,11 +24,12 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private JSONObject state;
     private LinearLayout root, body, nav;
-    private TextView status, subtitle;
+    private TextView status, subtitle, passiveCount;
     private PassiveTreeView tree;
     private String tab="Panoramica";
     private boolean busy=true, loaded=false;
-    private final int BG=0xff121923, PANEL=0xff1d2835, TEXT=0xffeef3f8, MUTED=0xffa4b6c8, ACC=0xff72dbb7;
+    private final int BG=0xff111311, PANEL=0xff201f1b, TEXT=0xfff1e9d9, MUTED=0xffb8b0a0, ACC=0xffd5a76a, BORDER=0xff524435, TEAL=0xff80c2b5;
+    private final Map<String,Button> navButtons=new LinkedHashMap<>();
     interface Callback { void done(JSONObject data) throws Exception; }
     interface Answer { void done(String text); }
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -34,22 +39,57 @@ public final class MainActivity extends Activity {
     private TextView txt(String value,int sp,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(sp);t.setTextColor(color);t.setPadding(0,dp(5),0,dp(5));return t;}
     private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
-    private Button btn(String label,Runnable task){Button b=new Button(this);b.setText(label);b.setTextColor(TEXT);b.setAllCaps(false);b.setOnClickListener(v->{if(!busy)task.run();});return b;}
-    private void addBtn(LinearLayout l,String label,Runnable task){l.addView(btn(label,task),new LinearLayout.LayoutParams(0,dp(46),1));}
-    private void section(LinearLayout l,String label){l.addView(txt(label,19,ACC));}
+    private GradientDrawable panel(int top,int bottom,int stroke,int radius){
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,bottom});
+        d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;
+    }
+    private void styleButton(Button b,boolean selected){
+        b.setTextColor(selected?0xffffe2ab:TEXT);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33d5a76a),
+            panel(selected?0xff40321f:0xff2a2923,selected?0xff28221a:0xff1e201c,selected?ACC:BORDER,7),null));
+        b.setPadding(dp(9),dp(8),dp(9),dp(8));
+    }
+    private Button btn(String label,Runnable task){
+        Button b=new Button(this);b.setText(label);b.setTextSize(13);b.setAllCaps(false);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(44));b.setMinimumHeight(dp(44));styleButton(b,false);
+        b.setOnClickListener(v->{if(!busy)task.run();});return b;
+    }
+    private void addBtn(LinearLayout l,String label,Runnable task){
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(46),1);p.setMargins(dp(2),dp(3),dp(2),dp(3));l.addView(btn(label,task),p);
+    }
+    private void section(LinearLayout l,String label){
+        TextView t=txt(label,19,ACC);t.setTypeface(Typeface.create("serif",Typeface.BOLD));t.setPadding(dp(2),dp(12),0,dp(7));l.addView(t);
+        View rule=new View(this);rule.setBackgroundColor(BORDER);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.bottomMargin=dp(6);l.addView(rule,p);
+    }
+    private void updateNav(){for(Map.Entry<String,Button> e:navButtons.entrySet())styleButton(e.getValue(),e.getKey().equals(tab));}
+    private void tile(LinearLayout l,String name,String value,int color){
+        LinearLayout cell=col();cell.setBackground(panel(0xff292722,0xff1c1d19,BORDER,8));
+        cell.setPadding(dp(12),dp(8),dp(12),dp(8));
+        cell.addView(txt(name,12,MUTED));
+        TextView n=txt(value,22,color);n.setTypeface(Typeface.create("serif",Typeface.BOLD));n.setMaxLines(1);n.setAutoSizeTextTypeUniformWithConfiguration(13,22,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(n);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),dp(3),dp(3),dp(3));l.addView(cell,p);
+    }
+    private void legend(LinearLayout l,String name,int color){
+        TextView t=txt("● "+name,12,color);t.setGravity(Gravity.CENTER);l.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+    }
     private void notifyError(Throwable e){status.setText("Errore · "+e.getMessage());new AlertDialog.Builder(this).setTitle("Operazione non riuscita").setMessage(String.valueOf(e.getMessage())).setPositiveButton("OK",null).show();}
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
-        root=col();root.setBackgroundColor(BG);
-        root.setPadding(dp(16),dp(10),dp(16),dp(12));
-        root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16),i.getSystemWindowInsetTop()+dp(8),dp(16),i.getSystemWindowInsetBottom()+dp(8));return i;});
+        root=col();root.setBackground(panel(0xff1c1c18,BG,0,0));
+        root.setPadding(dp(12),dp(8),dp(12),dp(8));
+        root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(12),i.getSystemWindowInsetTop()+dp(5),dp(12),i.getSystemWindowInsetBottom()+dp(5));return i;});
         setContentView(root);
-        root.addView(txt("PoB2 Android",25,TEXT));
-        subtitle=txt("0.2.0 · Motore originale · offline",13,MUTED);root.addView(subtitle);
-        status=txt("Preparazione del motore e dei dati…",14,ACC);root.addView(status);
+        LinearLayout header=row();
+        TextView emblem=txt("◇",30,ACC);emblem.setGravity(Gravity.CENTER);header.addView(emblem,new LinearLayout.LayoutParams(dp(42),dp(50)));
+        LinearLayout labels=col();TextView title=txt("Path of Building",22,ACC);title.setTypeface(Typeface.create("serif",Typeface.BOLD));title.setPadding(0,0,0,0);labels.addView(title);
+        subtitle=txt("0.2.1 · Android",12,MUTED);subtitle.setMaxLines(2);subtitle.setPadding(0,0,0,dp(2));labels.addView(subtitle);header.addView(labels,new LinearLayout.LayoutParams(0,-2,1));root.addView(header);
+        status=txt("Preparazione del motore e dei dati…",12,TEAL);status.setMaxLines(1);root.addView(status);
         HorizontalScrollView bar=new HorizontalScrollView(this);bar.setHorizontalScrollBarEnabled(false);
         nav=row();bar.addView(nav);root.addView(bar);
-        for(String name:new String[]{"Panoramica","Build","Config","Oggetti","Gemme","Passive"})nav.addView(btn(name,()->switchTab(name)));
+        for(String name:new String[]{"Panoramica","Passive","Build","Oggetti","Gemme","Config"}){
+            Button bnav=btn(name.equals("Passive")?"Albero":name,()->switchTab(name));navButtons.put(name,bnav);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(44));p.setMargins(dp(2),0,dp(3),dp(6));nav.addView(bnav,p);
+        }updateNav();
         body=col();root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         body.addView(txt("Al primo avvio vengono estratti i database locali. Attendi qualche secondo.",16,MUTED));
         worker.execute(()->{
@@ -63,7 +103,7 @@ public final class MainActivity extends Activity {
         });
     }
     private File prepare() throws IOException{
-        File dst=new File(getFilesDir(),"engine-4ca8cb2-v020-r2"), marker=new File(dst,".complete");
+        File dst=new File(getFilesDir(),"engine-4ca8cb2-v021"), marker=new File(dst,".complete");
         if(marker.isFile())return dst;
         dst.mkdirs();String prefix=dst.getCanonicalPath()+File.separator;
         long total=0;
@@ -111,8 +151,9 @@ public final class MainActivity extends Activity {
     private void clearTree(){if(tree!=null){tree.onPause();tree=null;}}
     private void render(){
         if(state==null)return;
+        updateNav();
         subtitle.setText(state.optString("name")+" · Lv "+state.optInt("level")+" · "+state.optString("class")+" / "+state.optString("ascendancy"));
-        if(tab.equals("Passive")&&tree!=null&&state.has("nodes")){tree.setData(arr(state,"nodes"));return;}
+        if(tab.equals("Passive")&&tree!=null&&state.has("nodes")){tree.setData(arr(state,"nodes"));if(passiveCount!=null)passiveCount.setText(passiveSummary());return;}
         clearTree();body.removeAllViews();
         if(tab.equals("Passive")){renderTree();return;}
         ScrollView scroll=new ScrollView(this);LinearLayout content=col();scroll.addView(content);body.addView(scroll,new LinearLayout.LayoutParams(-1,-1));
@@ -130,8 +171,11 @@ public final class MainActivity extends Activity {
     }
     private void renderStats(LinearLayout l){
         JSONObject s=state.optJSONObject("stats"); if(s==null)return;
-        section(l,"Calcoli originali");
-        String[][] keys={{"DPS del colpo","TotalDPS"},{"DPS combinato","CombinedDPS"},{"Full DPS (gruppi inclusi)","FullDPS"},{"Vita","Life"},{"Scudo energetico","EnergyShield"},{"Mana","Mana"},{"Spirit","Spirit"},{"EHP","TotalEHP"},{"Block effettivo %","EffectiveBlockChance"},{"Leech vita / s","LifeLeechRateTotal"},{"Probabilità Shock sul colpo %","ShockChanceOnHit"},{"Moltiplicatore effetto Shock","ShockEffectMod"},{"Res. fuoco %","FireResist"},{"Res. freddo %","ColdResist"},{"Res. fulmine %","LightningResist"},{"Res. caos %","ChaosResist"},{"Armatura","Armour"},{"Evasione","Evasion"},{"Critico %","CritChance"}};
+        section(l,"Panoramica build");
+        LinearLayout r=row();tile(r,"DPS combinato",number(s,"CombinedDPS"),ACC);tile(r,"Vita",number(s,"Life"),0xffd9a28d);l.addView(r);
+        r=row();tile(r,"EHP",number(s,"TotalEHP"),TEAL);tile(r,"Scudo energetico",number(s,"EnergyShield"),0xffa3bfdf);l.addView(r);
+        section(l,"Statistiche");
+        String[][] keys={{"DPS del colpo","TotalDPS"},{"Full DPS (gruppi inclusi)","FullDPS"},{"Mana","Mana"},{"Spirit","Spirit"},{"Block effettivo %","EffectiveBlockChance"},{"Leech vita / s","LifeLeechRateTotal"},{"Probabilità Shock sul colpo %","ShockChanceOnHit"},{"Moltiplicatore effetto Shock","ShockEffectMod"},{"Res. fuoco %","FireResist"},{"Res. freddo %","ColdResist"},{"Res. fulmine %","LightningResist"},{"Res. caos %","ChaosResist"},{"Armatura","Armour"},{"Evasione","Evasion"},{"Critico %","CritChance"}};
         for(String[] k:keys)statRow(l,k[0],number(s,k[1]));
         l.addView(txt("I valori assenti nel motore sono indicati con —. Risultati dipendenti dalla configurazione importata.",13,MUTED));
         l.addView(btn("Tutte le statistiche disponibili",()->{
@@ -140,8 +184,8 @@ public final class MainActivity extends Activity {
         }));
     }
     private void statRow(LinearLayout l,String label,String value){
-        LinearLayout r=row();r.setPadding(dp(10),dp(4),dp(10),dp(4));r.setBackgroundColor(PANEL);
-        TextView a=txt(label,15,MUTED),b=txt(value,16,TEXT);b.setGravity(Gravity.END);
+        LinearLayout r=row();r.setPadding(dp(10),dp(4),dp(10),dp(4));r.setBackground(panel(0xff24231e,PANEL,0xff363127,5));
+        TextView a=txt(label,15,MUTED),b=txt(value,16,TEXT);b.setGravity(Gravity.END);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         r.addView(a,new LinearLayout.LayoutParams(0,-2,1.4f));r.addView(b,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(3);l.addView(r,rp);
     }
     private void renderBuild(LinearLayout l){
@@ -213,10 +257,14 @@ public final class MainActivity extends Activity {
             LinearLayout r=row();addBtn(r,"Principale",()->change("mainSkill",obj("id",id)));addBtn(r,g.optBoolean("enabled")?"Disabilita":"Abilita",()->change("toggleSkill",obj("id",id)));if(!g.optBoolean("generated"))addBtn(r,"Elimina",()->confirm("Eliminare gruppo?",()->change("removeSkill",obj("id",id))));l.addView(r);
         }
     }
+    private String passiveSummary(){return "Passivi: "+state.optInt("passivePoints")+"   •   Ascendancy: "+state.optInt("ascendPoints");}
     private void renderTree(){
-        LinearLayout r=row();addBtn(r,"Cerca",()->prompt("Cerca nodo","",false,q->{PassiveTreeView.Node n=tree.find(q);if(n==null){status.setText("Nodo non trovato");return;}tree.center(n);nodeDialog(n);}));addBtn(r,"Adatta",()->tree.fit());body.addView(r);
+        passiveCount=txt(passiveSummary(),14,ACC);passiveCount.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));body.addView(passiveCount);
+        LinearLayout r=row();addBtn(r,"Cerca",()->prompt("Cerca nodo","",false,q->{PassiveTreeView.Node n=tree.find(q);if(n==null){status.setText("Nodo non trovato");return;}tree.center(n);nodeDialog(n);}));
+        addBtn(r,"Classe",()->tree.centerClass(state.optString("class")));addBtn(r,"Adatta",()->tree.fit());addBtn(r,"−",()->tree.zoom(0.65f));addBtn(r,"+",()->tree.zoom(1.55f));body.addView(r);
         tree=new PassiveTreeView(this,this::nodeDialog);tree.setData(arr(state,"nodes"));body.addView(tree,new LinearLayout.LayoutParams(-1,0,1));
-        body.addView(txt("Pizzica per zoom · trascina · tocca un nodo per dettagli. Oro = allocato; verde = raggiungibile.",13,MUTED));
+        LinearLayout legend=row();legend(legend,"Allocato",ACC);legend(legend,"Adiacente",TEAL);legend(legend,"Non allocato",MUTED);body.addView(legend);
+        body.addView(txt("Pizzica per zoom · trascina · tocca un nodo per dettagli",12,MUTED));
     }
     private void nodeDialog(PassiveTreeView.Node n){
         if(busy)return;
@@ -235,7 +283,7 @@ public final class MainActivity extends Activity {
         if(stats==null)return;
         StringBuilder text=new StringBuilder("Anteprima del motore originale — nessuna modifica applicata.\n");
         text.append("Percorso: ").append(result.optInt("pathLength")).append(" nodi\n\n");
-        String[][] keys={{"DPS","TotalDPS"},{"DPS combinato","CombinedDPS"},{"Full DPS","FullDPS"},{"EHP","TotalEHP"},{"Vita","Life"},{"Scudo energetico","EnergyShield"},{"Block %","EffectiveBlockChance"},{"Leech vita/s","LifeLeechRateTotal"},{"Shock sul colpo %","ShockChanceOnHit"},{"Res. fuoco %","FireResist"},{"Res. freddo %","ColdResist"},{"Res. fulmine %","LightningResist"}};
+        String[][] keys={{"DPS","TotalDPS"},{"Full DPS","FullDPS"},{"Block %","EffectiveBlockChance"},{"Leech vita/s","LifeLeechRateTotal"},{"Shock sul colpo %","ShockChanceOnHit"},{"Res. fuoco %","FireResist"},{"Res. freddo %","ColdResist"},{"Res. fulmine %","LightningResist"}};
         for(String[] k:keys){JSONObject v=stats.optJSONObject(k[1]);if(v!=null)text.append(String.format(Locale.ITALY,"%s: %,.2f → %,.2f (%+,.2f)\n",k[0],v.optDouble("before"),v.optDouble("after"),v.optDouble("delta")));}
         showText(n.name+" · confronto",text.toString());
     }

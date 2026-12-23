@@ -9,7 +9,7 @@ CMAKE="$SDK/cmake/3.22.1/bin"
 JAR="$SDK/platforms/android-35/android.jar"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-OUT="${1:-$PWD/app/build/direct/PoB2-Android-Lab-0.2.0-arm64-debug.apk}"
+OUT="${1:-$PWD/app/build/direct/PoB2-Android-Lab-0.2.1-arm64-debug.apk}"
 mkdir -p "$(dirname "$OUT")"
 OUT=$(realpath -m "$OUT")
 "$CMAKE/cmake" -S app/src/main/cpp -B "$TMP/native" -G Ninja \
@@ -20,9 +20,10 @@ OUT=$(realpath -m "$OUT")
 # AGP normally supplies the application package, SDK and version fields.
 sed 's/<manifest /<manifest package="it.germypan.pobandroid" /;s/<application /<application android:debuggable="true" android:extractNativeLibs="false" /' \
    app/src/main/AndroidManifest.xml > "$TMP/AndroidManifest.xml"
+"$BT/aapt2" compile --dir app/src/main/res -o "$TMP/resources.zip"
 "$BT/aapt2" link -I "$JAR" --manifest "$TMP/AndroidManifest.xml" \
-  --min-sdk-version 26 --target-sdk-version 35 --version-code 21 --version-name 0.2.0 \
-  -A app/src/main/assets -o "$TMP/unsigned.apk"
+  --min-sdk-version 26 --target-sdk-version 35 --version-code 22 --version-name 0.2.1 \
+  -A app/src/main/assets --auto-add-overlay -R "$TMP/resources.zip" -o "$TMP/unsigned.apk"
 mkdir -p "$TMP/classes" "$TMP/dex"
 javac -encoding UTF-8 -source 8 -target 8 -classpath "$JAR" -d "$TMP/classes" \
   $(find app/src/main/java -name '*.java')

@@ -25,10 +25,11 @@ grep -qx 'src/android_adapter.lua' "$TMP/engine-files.txt"
 grep -qx 'src/Modules/Calcs.lua' "$TMP/engine-files.txt"
 grep -qx 'src/TreeData/1_0/tree.lua' "$TMP/engine-files.txt"
 grep -qx 'assets/lua/CalcTools.lua' "$TMP/apk-files.txt"
+for shader in scene.vert scene.frag edge.vert edge.frag node.vert node.frag; do grep -qx "assets/tree/$shader" "$TMP/apk-files.txt"; done
 grep -qx 'assets/licenses/LuaJIT.txt' "$TMP/apk-files.txt"
 grep -qx 'assets/licenses/PathOfBuilding-PoE2.txt' "$TMP/apk-files.txt"
 grep -qx 'assets/licenses/luautf8.txt' "$TMP/apk-files.txt"
-"$BT/aapt2" dump badging "$APK" | grep -E "versionName='0.2.0'"
+"$BT/aapt2" dump badging "$APK" | grep -E "versionName='0.2.1'"
 "$BT/zipalign" -c -P 16 -v 4 "$APK" >/dev/null
 "$BT/apksigner" verify --verbose "$APK"
 echo "PASS: archive, ABI, asset paths, alignment, debug signature"
