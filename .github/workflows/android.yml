@@ -1,4 +1,4 @@
-name: Android ARM64 prototype
+name: Android ARM64 build
 on:
   push:
   pull_request:
@@ -24,10 +24,11 @@ jobs:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: false
       - name: Install Android toolchain
-        run: |
-          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+        run: sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
       - name: Check original Lua file
         run: scripts/verify-upstream.sh
+      - name: Prepare pinned PoB2 engine and data
+        run: scripts/prepare-engine.sh
       - name: Test original Lua on Linux
         run: |
           source upstream.lock
@@ -36,14 +37,15 @@ jobs:
           git -C .deps/luajit-host checkout --detach FETCH_HEAD
           make -C .deps/luajit-host -j2
           .deps/luajit-host/src/luajit tests/smoke.lua
+          scripts/test-engine-host.sh
       - name: Build native ARM64 LuaJIT
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" scripts/build-luajit-android.sh
       - name: Assemble and verify native APK (Android SDK tools)
-        run: scripts/build-apk-direct.sh "$PWD/app/build/direct/PoB2-Android-Lab-0.0.1-arm64-debug.apk"
+        run: scripts/build-apk-direct.sh "$PWD/app/build/direct/PoB2-Android-0.2.0-arm64-debug.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: PoB2-Android-Lab-ARM64-debug
-          path: app/build/direct/PoB2-Android-Lab-0.0.1-arm64-debug.apk
+          name: PoB2-Android-0.2.0-ARM64-debug
+          path: app/build/direct/PoB2-Android-0.2.0-arm64-debug.apk
           if-no-files-found: error
       - uses: gradle/actions/setup-gradle@v4
         if: github.event_name == 'workflow_dispatch' && inputs.verify_gradle

@@ -4,3 +4,5 @@
 local.properties
 .deps/
 *.apk
+app/src/main/assets/engine.zip
+app/src/main/assets/licenses/luautf8.txt

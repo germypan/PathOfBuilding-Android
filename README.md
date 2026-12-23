@@ -1,48 +1,50 @@
-# PoB2 Android Lab — 0.0.1
+# PoB2 Android Lab — 0.2.0
 
-Prototipo indipendente e non ufficiale per portare il motore originale di Path of Building 2 su Android ARM64 senza Wine, emulatori o server. **Non è ancora Path of Building completo.**
+Port indipendente e non ufficiale del motore originale Path of Building 2 su Android ARM64. Nessun Wine, emulatore o server. Questa è una pre-alpha: non offre ancora la parità funzionale con il desktop.
 
-L'app carica un file Lua originale, non modificato (`CalcTools.lua`), dal commit ufficiale di PoB2 indicato in `upstream.lock`. JNI avvia LuaJIT 2.1 compilato con Android NDK r28c. La schermata usa un fixture sintetico che implementa due metodi del ModStore per esercitare `calcLib.val` originale; non rappresenta una build o il suo DPS. I risultati vengono disegnati da C++ tramite GLES 2.0 in un contesto Android GLSurfaceView. Il test iniziale deve restituire 195 per base 100, increased 50%, more 30%.
+## Roadmap implementata
 
-## Requisiti di compilazione Linux x86_64
+| Versione | Funzione |
+|---|---|
+| 0.0.1 | JNI, LuaJIT e OpenGL ES prototipo |
+| 0.0.2 | Avvio del motore PoB2 originale e dataset Lua |
+| 0.0.3 | Import/export XML e codice build, statistiche calcolate |
+| 0.1.0 | Build locali, classe/livello/ascendancy, oggetti e gruppi skill |
+| 0.2.0 | Albero passivo nativo GLES2 con pan, pinch, ricerca, allocazione/deallocazione |
 
-- JDK 17 (o 21), Gradle 8.9, Git, GCC, GNU Make, Python 3, binutils, unzip.
-- Android SDK 35, build-tools 35.0.0, NDK 28.2.13676358, CMake 3.22.1.
-- Android 8.0 (API 26) o superiore, esclusivamente arm64-v8a.
+Il motore Lua è quello ufficiale al commit in `upstream.lock`. L'adapter Android fornisce servizi di piattaforma, interfaccia JSON e input. I calcoli, il parser, le passive e il formato build non sono reimplementati. Le interfacce mobile e la visualizzazione del grafo sono originali.
+
+## Compilazione Linux x86_64
+
+Richiede JDK 17, Git, GCC/G++, Make, Python 3, zlib development headers, binutils, unzip. SDK 35, build-tools 35.0.0, NDK 28.2.13676358, CMake 3.22.1. Android 8 (API 26) o superiore, arm64-v8a.
 
 ```bash
 export ANDROID_HOME=/path/to/android/sdk
-sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
 scripts/verify-upstream.sh
-scripts/build-luajit-android.sh
-gradle --no-daemon :app:assembleDebug
-scripts/check-apk.sh app/build/outputs/apk/debug/app-debug.apk
-```
-
-Per ambienti senza Maven/Gradle è previsto un percorso di compilazione diretto con CMake, javac, d8, aapt2, zipalign e apksigner:
-
-```bash
+scripts/prepare-engine.sh
 scripts/build-luajit-android.sh
 scripts/build-apk-direct.sh
 ```
 
-I due percorsi usano gli stessi sorgenti. La firma debug non è destinata al Play Store. Per installare aggiornamenti occorre la stessa chiave di firma; non includerla nel repository. Un APK debug di provenienza diversa potrebbe richiedere la disinstallazione della precedente versione.
+Alternativa: Gradle 8.9, `gradle --no-daemon :app:assembleDebug` dopo gli stessi script di preparazione. La firma debug non è adatta al Play Store; APK firmati con chiavi diverse non si aggiornano reciprocamente. Esportare le build prima di disinstallare.
 
-## GitHub Actions
+## CI e test
 
-Il workflow `.github/workflows/android.yml` si attiva su push, pull request e avvio manuale; controlla l'hash del file originale, lancia test LuaJIT su host, cross-compila LuaJIT, assembla l’APK direttamente mediante gli strumenti SDK (percorso verificato localmente) e controlla la struttura/firma ELF/APK. Una verifica Gradle opzionale è disponibile da workflow_dispatch. L'artefatto viene caricato nella pagina del run. Nessun emulatore è utilizzato. La pipeline non è stata ancora eseguita su GitHub.
+GitHub Actions esegue i test originali, prepara il motore dal commit bloccato, testa il runtime C++/Lua completo su Linux, cross-compila per ARM64 e verifica firma e allineamento 16 KiB dell'APK. L'artefatto è nella pagina Actions del run. Nessun emulatore. È disponibile una verifica Gradle opzionale.
+
+Vedi [note 0.2.0](docs/CHANGELOG-0.2.0.md) per funzionalità, verifiche e limiti.
 
 ## Struttura
 
-- `app/src/main/assets/lua/CalcTools.lua`: codice esatto upstream.
-- `app/src/main/assets/lua/bridge.lua`: adapter per dati di prova.
-- `app/src/main/cpp/native.cpp`: JNI, runtime LuaJIT e semplice grafico GLES.
-- `app/src/main/java/`: interfaccia Android e input nativi.
-- `scripts/`: preparazione dipendenze, controllo originalità e verifica APK.
-- `tests/smoke.lua`: cinque fixture indipendenti dalla UI.
-- `docs/ANALISI.md`: architettura, dipendenze, limiti e milestones.
-- `upstream.lock`: tre revisioni immutabili.
+- `engine/android_adapter.lua`: servizi di piattaforma e API di gestione.
+- `app/src/main/cpp/engine.cpp`: host LuaJIT, UTF-8, zlib, Java JNI in native.cpp.
+- `app/src/main/java/`: interfaccia Android, visualizzazione dell'albero GLES2.
+- `scripts/prepare-engine.sh`: pacchetto Lua/manifest/dati, generato e non versionato.
+- `tests/test_engine.py`: test d'integrazione sul motore reale.
+- `docs/ANALISI.md`, `docs/VERIFICA.md`: analisi storica 0.0.1.
+- `upstream.lock`: revisioni immutabili.
 
-## Licenze e attribuzione
+## Licenze
 
-File originale e licenza completa inclusi sotto `app/src/main/assets`. Il codice PoB2 e SimpleGraphic hanno licenza principale MIT, con componenti di terze parti soggetti a termini diversi (incluso base64.lua LGPL). LuaJIT ha licenza MIT. Le risorse del gioco non sono distribuite in questo prototipo; prima di una pubblicazione completa verificare le autorizzazioni per artwork, font, dataset e marchi. SimpleGraphic è stato analizzato ma non incorporato. Non è un'app ufficiale di GGG né del progetto PoB.
+PoB2 e SimpleGraphic hanno licenza principale MIT; LuaJIT MIT; luautf8 MIT. Licenze incluse. I moduli di terze parti mantengono le proprie intestazioni/termini, incluso base64.lua LGPL. L'APK include script e dataset Lua upstream, non artwork, sprite e font del gioco. Prima della distribuzione pubblica verificare eventuali diritti sui dataset e tutti i termini dei componenti. Non affiliato a GGG o al progetto PoB.

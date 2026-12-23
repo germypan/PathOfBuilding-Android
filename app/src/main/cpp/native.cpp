@@ -74,3 +74,31 @@ Java_it_germypan_pobandroid_MainActivity_drawBars(JNIEnv*, jclass, jint w, jint 
     rect(pad,h/5,int(available*std::clamp(result/scale,0.0,1.0)),barh,.26f,.75f,.63f);
     glDisable(GL_SCISSOR_TEST);
 }
+
+#include "engine.h"
+#include <mutex>
+namespace {
+std::mutex engineMutex;
+Engine fullEngine;
+std::string bytes(JNIEnv* env,jbyteArray val) {
+    if(!val) return {};
+    std::string s(size_t(env->GetArrayLength(val)), '\0');
+    if(!s.empty()) env->GetByteArrayRegion(val,0,s.size(),reinterpret_cast<jbyte*>(s.data()));
+    return s;
+}
+}
+extern "C" JNIEXPORT void JNICALL
+Java_it_germypan_pobandroid_MainActivity_initEngine(JNIEnv* env,jclass,jbyteArray root) {
+    std::lock_guard<std::mutex> guard(engineMutex);
+    try {fullEngine.init(bytes(env,root));} catch(const std::exception& e){error(env,e.what());}
+}
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_it_germypan_pobandroid_MainActivity_requestEngine(JNIEnv* env,jclass,jbyteArray op,jbyteArray input) {
+    std::lock_guard<std::mutex> guard(engineMutex);
+    try {
+        auto r=fullEngine.request(bytes(env,op),bytes(env,input));
+        auto a=env->NewByteArray(r.size());
+        if(a)env->SetByteArrayRegion(a,0,r.size(),reinterpret_cast<const jbyte*>(r.data()));
+        return a;
+    } catch(const std::exception& e){error(env,e.what());return nullptr;}
+}
