@@ -21,7 +21,7 @@ OUT=$(realpath -m "$OUT")
 sed 's/<manifest /<manifest package="it.germypan.pobandroid" /;s/<application /<application android:debuggable="true" android:extractNativeLibs="false" /' \
    app/src/main/AndroidManifest.xml > "$TMP/AndroidManifest.xml"
 "$BT/aapt2" link -I "$JAR" --manifest "$TMP/AndroidManifest.xml" \
-  --min-sdk-version 26 --target-sdk-version 35 --version-code 20 --version-name 0.2.0 \
+  --min-sdk-version 26 --target-sdk-version 35 --version-code 21 --version-name 0.2.0 \
   -A app/src/main/assets -o "$TMP/unsigned.apk"
 mkdir -p "$TMP/classes" "$TMP/dex"
 javac -encoding UTF-8 -source 8 -target 8 -classpath "$JAR" -d "$TMP/classes" \

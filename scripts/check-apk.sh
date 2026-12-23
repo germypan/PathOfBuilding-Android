@@ -15,15 +15,19 @@ loads=[s.split() for s in out.splitlines() if s.strip().startswith('LOAD ')]
 assert loads and all(int(s[-1],16)>=16384 for s in loads),out
 print('PASS: AArch64 ELF LOAD alignment >=16 KiB')
 PY
-unzip -Z1 "$APK" | grep -qx 'assets/lua/CalcTools.lua'
-unzip -Z1 "$APK" | grep -qx 'assets/licenses/LuaJIT.txt'
-unzip -Z1 "$APK" | grep -qx 'assets/licenses/PathOfBuilding-PoE2.txt'
-unzip -Z1 "$APK" | grep -qx 'assets/licenses/luautf8.txt'
+unzip -Z1 "$APK" > "$TMP/apk-files.txt"
+grep -qx 'assets/engine.zip' "$TMP/apk-files.txt"
 unzip -qp "$APK" assets/engine.zip > "$TMP/engine.zip"
 unzip -tq "$TMP/engine.zip"
-for entry in src/Launch.lua src/android_adapter.lua src/Modules/Calcs.lua; do
-    unzip -Z1 "$TMP/engine.zip" | grep -Fx "$entry" >/dev/null
-done
+unzip -Z1 "$TMP/engine.zip" > "$TMP/engine-files.txt"
+grep -qx 'src/Launch.lua' "$TMP/engine-files.txt"
+grep -qx 'src/android_adapter.lua' "$TMP/engine-files.txt"
+grep -qx 'src/Modules/Calcs.lua' "$TMP/engine-files.txt"
+grep -qx 'src/TreeData/1_0/tree.lua' "$TMP/engine-files.txt"
+grep -qx 'assets/lua/CalcTools.lua' "$TMP/apk-files.txt"
+grep -qx 'assets/licenses/LuaJIT.txt' "$TMP/apk-files.txt"
+grep -qx 'assets/licenses/PathOfBuilding-PoE2.txt' "$TMP/apk-files.txt"
+grep -qx 'assets/licenses/luautf8.txt' "$TMP/apk-files.txt"
 "$BT/aapt2" dump badging "$APK" | grep -E "versionName='0.2.0'"
 "$BT/zipalign" -c -P 16 -v 4 "$APK" >/dev/null
 "$BT/apksigner" verify --verbose "$APK"

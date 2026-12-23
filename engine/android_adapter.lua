@@ -82,8 +82,18 @@ local function decodeCode(code)
     assert(#code<=24*1024*1024 and code:match("^[%w_+=/%-]+$"),"Paste a PoB2 code or XML, not a URL")
     return assert(Inflate(base64.decode(code:gsub("-","+"):gsub("_","/"))))
 end
-local outputFields={"Life","Mana","EnergyShield","Spirit","Str","Dex","Int","TotalDPS","CombinedDPS","FullDPS","AverageHit","Speed","CritChance","CritMultiplier","HitChance","EffectiveBlockChance","BlockChance","EffectiveSpellBlockChance","LifeLeechGainRate","LifeLeechGainPerHit","LifeLeechRateTotal","LifeRegenRecovery","ManaLeechGainRate","ShockChance","ShockEffect","EnemyShockEffect","TotalEHP","PhysicalMaximumHitTaken","FireMaximumHitTaken","ColdMaximumHitTaken","LightningMaximumHitTaken","ChaosMaximumHitTaken","FireResist","ColdResist","LightningResist","ChaosResist","Armour","Evasion","PhysicalDamageReduction"}
+local outputFields={"Life","Mana","EnergyShield","Spirit","Str","Dex","Int","TotalDPS","CombinedDPS","FullDPS","AverageHit","Speed","CritChance","CritMultiplier","HitChance","EffectiveBlockChance","BlockChance","EffectiveSpellBlockChance","LifeLeechGainRate","LifeLeechGainPerHit","LifeLeechRateTotal","LifeRegenRecovery","ManaLeechGainRate","ShockChanceOnHit","ShockEffectMod","ShockEffect","EnemyShockEffect","TotalEHP","PhysicalMaximumHitTaken","FireMaximumHitTaken","ColdMaximumHitTaken","LightningMaximumHitTaken","ChaosMaximumHitTaken","FireResist","ColdResist","LightningResist","ChaosResist","Armour","Evasion","PhysicalDamageReduction"}
 local function finite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
+local configKeys={enemyLevel={min=1,max=85},enemyFireResist={min=-200,max=100},enemyColdResist={min=-200,max=100},enemyLightningResist={min=-200,max=100},enemyChaosResist={min=-200,max=100}}
+local function configState(b)
+    local tab=b.configTab
+    local conf={}
+    for key in pairs(configKeys) do
+        conf[key]={value=tab.input[key],default=tab.placeholder[key],explicit=tab.input[key]~=nil}
+    end
+    conf.boss=tab.input.enemyIsBoss or tab:GetDefaultState("enemyIsBoss")
+    return conf
+end
 local function state(b,withTree)
     local spec=b.spec
     local o=b.calcsTab.mainOutput
@@ -91,6 +101,7 @@ local function state(b,withTree)
     for _,k in ipairs(outputFields) do if finite(o[k]) then s.stats[k]=o[k] end end
     -- All numeric upstream output fields remain accessible, not just sidebar fields.
     for k,v in pairs(o) do if type(k)=="string" and finite(v) then s.stats[k]=v end end
+    s.config=configState(b)
     s.passivePoints,s.ascendPoints=spec:CountAllocNodes()
     for id,c in pairs(spec.tree.classes) do table.insert(s.classes,{id=id,name=c.name,selected=id==spec.curClassId}) end
     table.sort(s.classes,function(a,b) return a.id<b.id end)
@@ -124,9 +135,31 @@ local function state(b,withTree)
     return s
 end
 local function integer(v) assert(type(v)=="number" and v==math.floor(v),"Integer required"); return v end
+local function compareNode(b, id)
+    local n=assert(b.spec.nodes[id],"Unknown passive")
+    assert(n.type~="ClassStart" and n.type~="AscendClassStart","Class start is not editable")
+    local granted=b.calcsTab.mainEnv.grantedPassives[id]
+    assert(not granted,"Item-granted node comparison not supported")
+    assert(n.alloc or n.path,"Node not reachable")
+    local calc, baseline=b.calcsTab:GetMiscCalculator()
+    local path=(n.alloc and n.depends) or n.path or {}
+    local nodes={}
+    for _,node in pairs(path) do nodes[node]=true end
+    nodes[n]=true
+    local override=n.alloc and {removeNodes=nodes} or {addNodes=nodes}
+    local output=calc(override,true)
+    local values={}
+    for _,key in ipairs(outputFields) do
+        if finite(baseline[key]) and finite(output[key]) then
+            values[key]={before=baseline[key],after=output[key],delta=output[key]-baseline[key]}
+        end
+    end
+    return {id=id,allocated=not not n.alloc,pathLength=#path,stats=values}
+end
 local function action(op,p)
     local b=current()
     if op=="state" then return state(b,p.tree) end
+    if op=="compareNode" then return compareNode(b,integer(p.id)) end
     if op=="exportXml" then return {xml=assert(b:SaveDB("mobile"))} end
     if op=="exportCode" then return {code=base64.encode(assert(Deflate(assert(b:SaveDB("mobile"))))):gsub("+","-"):gsub("/","_")} end
     if op=="new" then b=newBuild(p.name)
@@ -137,6 +170,18 @@ local function action(op,p)
     elseif op=="level" then
         local l=integer(p.level); assert(l>=1 and l<=100,"Level 1–100")
         b.characterLevelAutoMode=false; b.characterLevel=l; b=recalc(b)
+    elseif op=="configNumber" then
+        local def=assert(configKeys[p.key],"Unknown configuration option")
+        if p.clear then b.configTab.input[p.key]=nil
+        else
+            local v=integer(p.value);assert(v>=def.min and v<=def.max,"Configuration value outside allowed range")
+            b.configTab.input[p.key]=v
+        end
+        b.configTab:BuildModList(); b=recalc(b)
+    elseif op=="configBoss" then
+        assert(p.value=="None" or p.value=="Boss" or p.value=="Pinnacle" or p.value=="Uber","Unknown boss type")
+        b.configTab.input.enemyIsBoss=p.value
+        b.configTab:BuildModList(); b=recalc(b)
     elseif op=="class" then
         local id=integer(p.id); assert(b.spec.tree.classes[id],"Unknown class")
         b.spec:SelectClass(id); b.spec:ResetNodes(); b=recalc(b)
@@ -191,13 +236,13 @@ end
 function AndroidRequest(op,text)
     local p,_,err=json.decode(text or "{}")
     if not p or type(p)~="table" then return json.encode({ok=false,error=err or "Invalid JSON"}) end
-    local before
-    if op~="state" and op~="exportXml" and op~="exportCode" then before=current():SaveDB("rollback") end
+    local before, beforeName
+    if op~="state" and op~="exportXml" and op~="exportCode" and op~="compareNode" then local b=current();before=b:SaveDB("rollback");beforeName=b.buildName end
     local ok,result=xpcall(function() return action(op,p) end,debug.traceback)
     if not ok then
         if before then
             launch.promptMsg=nil
-            local good,why=pcall(loadXml,before,"Ripristinata")
+            local good,why=pcall(loadXml,before,beforeName)
             if not good then return json.encode({ok=false,error=tostring(result).." | Restore failure: "..tostring(why)}) end
         end
         return json.encode({ok=false,error=tostring(result)})

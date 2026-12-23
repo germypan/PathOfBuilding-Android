@@ -11,3 +11,8 @@ Il test host C++/Lua sul medesimo codice motore ha verificato startup, livello, 
 
 ## Limiti
 Non tutti i controlli desktop sono esposti: configurazioni avanzate, editing dettagliato gemme, set multipli, import da URL, aggiornamenti online e artwork originali non disponibili. Visualizzazione schematica del grafo, non la grafica desktop. Alcuni collegamenti/nodi mancanti sono segnalati dall'upstream. Non è una release stabile. L'APK è firmato debug.
+
+## Integrazioni di verifica
+- Editor combattimento per boss, livello e resistenze del nemico.
+- Confronto del percorso di una passiva senza mutare la build.
+- Correzione lettura ShockChanceOnHit e LifeLeechRateTotal; 45 valori confrontati con HeadlessWrapper originale in due fixture (Linux). Vedi [verifica](VERIFICA-0.2.0.md).

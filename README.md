@@ -1,50 +1,38 @@
-# PoB2 Android Lab — 0.2.0
+# PoB2 Android Lab — 0.2.0 (candidate debug)
 
-Port indipendente e non ufficiale del motore originale Path of Building 2 su Android ARM64. Nessun Wine, emulatore o server. Questa è una pre-alpha: non offre ancora la parità funzionale con il desktop.
+Porting indipendente e non ufficiale per Android ARM64, offline, con il motore originale Path of Building 2 e interfaccia Android distinta. Il database e i moduli Lua originali sono acquisiti dalla revisione immutabile in `upstream.lock`; il renderer dell'albero passivo è GLES 2.0, senza artwork del gioco.
 
-## Roadmap implementata
+## Funzionalità
 
-| Versione | Funzione |
-|---|---|
-| 0.0.1 | JNI, LuaJIT e OpenGL ES prototipo |
-| 0.0.2 | Avvio del motore PoB2 originale e dataset Lua |
-| 0.0.3 | Import/export XML e codice build, statistiche calcolate |
-| 0.1.0 | Build locali, classe/livello/ascendancy, oggetti e gruppi skill |
-| 0.2.0 | Albero passivo nativo GLES2 con pan, pinch, ricerca, allocazione/deallocazione |
-
-Il motore Lua è quello ufficiale al commit in `upstream.lock`. L'adapter Android fornisce servizi di piattaforma, interfaccia JSON e input. I calcoli, il parser, le passive e il formato build non sono reimplementati. Le interfacce mobile e la visualizzazione del grafo sono originali.
+- Bootstrap reale del motore PoB2 (LuaJIT + JNI, zlib, lua-utf8), calcoli e statistiche originali.
+- Importazione ed esportazione XML/codice compresso, nuove build, classe/ascendancy/livello, salvataggi locali.
+- Oggetti da testo, equipaggiamento, gemme e gruppi skill, selezione skill principale.
+- Configurazione nemico e resistenze; altre configurazioni importate conservate.
+- Albero con geometria e dati reali, zoom, pan, ricerca, allocazione/deallocazione e confronto numerico di un percorso senza applicarlo (calcolatore originale).
+- Nessun accesso account, URL di importazione, aggiornamento dati remoto o telemetria.
 
 ## Compilazione Linux x86_64
 
-Richiede JDK 17, Git, GCC/G++, Make, Python 3, zlib development headers, binutils, unzip. SDK 35, build-tools 35.0.0, NDK 28.2.13676358, CMake 3.22.1. Android 8 (API 26) o superiore, arm64-v8a.
+Richiede JDK 17, Git, GCC/G++, GNU Make, Python 3, zlib dev headers, binutils e Android SDK 35, build-tools 35.0.0, NDK 28.2.13676358, CMake 3.22.1.
 
 ```bash
 export ANDROID_HOME=/path/to/android/sdk
-sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
 scripts/verify-upstream.sh
 scripts/prepare-engine.sh
 scripts/build-luajit-android.sh
 scripts/build-apk-direct.sh
 ```
 
-Alternativa: Gradle 8.9, `gradle --no-daemon :app:assembleDebug` dopo gli stessi script di preparazione. La firma debug non è adatta al Play Store; APK firmati con chiavi diverse non si aggiornano reciprocamente. Esportare le build prima di disinstallare.
+Per Gradle: dopo la preparazione, `gradle --no-daemon :app:assembleDebug`.
+Per i test host, compilare la revisione LuaJIT di upstream.lock su Linux e impostare `HOST_LUAJIT_DIR` sulla sua cartella, quindi eseguire `scripts/test-engine-host.sh`.
+GitHub Actions esegue preparazione dei dati, test, cross-build ARM64, compilazione diretta e verifica APK. L'artefatto è disponibile dopo un run riuscito.
 
-## CI e test
+## Verifiche e limiti
 
-GitHub Actions esegue i test originali, prepara il motore dal commit bloccato, testa il runtime C++/Lua completo su Linux, cross-compila per ARM64 e verifica firma e allineamento 16 KiB dell'APK. L'artefatto è nella pagina Actions del run. Nessun emulatore. È disponibile una verifica Gradle opzionale.
-
-Vedi [note 0.2.0](docs/CHANGELOG-0.2.0.md) per funzionalità, verifiche e limiti.
-
-## Struttura
-
-- `engine/android_adapter.lua`: servizi di piattaforma e API di gestione.
-- `app/src/main/cpp/engine.cpp`: host LuaJIT, UTF-8, zlib, Java JNI in native.cpp.
-- `app/src/main/java/`: interfaccia Android, visualizzazione dell'albero GLES2.
-- `scripts/prepare-engine.sh`: pacchetto Lua/manifest/dati, generato e non versionato.
-- `tests/test_engine.py`: test d'integrazione sul motore reale.
-- `docs/ANALISI.md`, `docs/VERIFICA.md`: analisi storica 0.0.1.
-- `upstream.lock`: revisioni immutabili.
+Vedere [risultati della 0.2.0](docs/VERIFICA-0.2.0.md). L'APK è una build debug, non un rilascio Play Store. I test su Linux e la compilazione ARM64 non dimostrano l'esecuzione su telefono reale: necessaria verifica sul dispositivo. I valori assenti/non finiti non sono inventati. Le versioni dei dati sono quelle incluse nel commit upstream, non necessariamente l'ultima patch del gioco. Non tutta la UI/compatibilità desktop è implementata. Le immagini del gioco e gli atlanti texture sono esclusi; l'albero usa forme geometriche originali.
+La chiave debug non è inclusa nel repository; una firma diversa richiede eventualmente disinstallazione della precedente versione.
 
 ## Licenze
 
-PoB2 e SimpleGraphic hanno licenza principale MIT; LuaJIT MIT; luautf8 MIT. Licenze incluse. I moduli di terze parti mantengono le proprie intestazioni/termini, incluso base64.lua LGPL. L'APK include script e dataset Lua upstream, non artwork, sprite e font del gioco. Prima della distribuzione pubblica verificare eventuali diritti sui dataset e tutti i termini dei componenti. Non affiliato a GGG o al progetto PoB.
+Il codice PoB2 e SimpleGraphic hanno licenza principale MIT, con componenti di terze parti soggetti a termini diversi (incluso base64.lua LGPL). LuaJIT e lua-utf8 hanno licenza MIT. Licenze e attribuzioni sono incluse nel pacchetto. Il progetto non è associato a GGG o al progetto PoB.

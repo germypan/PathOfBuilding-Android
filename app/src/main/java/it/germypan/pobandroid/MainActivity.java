@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
         status=txt("Preparazione del motore e dei dati…",14,ACC);root.addView(status);
         HorizontalScrollView bar=new HorizontalScrollView(this);bar.setHorizontalScrollBarEnabled(false);
         nav=row();bar.addView(nav);root.addView(bar);
-        for(String name:new String[]{"Panoramica","Build","Oggetti","Gemme","Passive"})nav.addView(btn(name,()->switchTab(name)));
+        for(String name:new String[]{"Panoramica","Build","Config","Oggetti","Gemme","Passive"})nav.addView(btn(name,()->switchTab(name)));
         body=col();root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         body.addView(txt("Al primo avvio vengono estratti i database locali. Attendi qualche secondo.",16,MUTED));
         worker.execute(()->{
@@ -63,7 +63,7 @@ public final class MainActivity extends Activity {
         });
     }
     private File prepare() throws IOException{
-        File dst=new File(getFilesDir(),"engine-4ca8cb2-v020"), marker=new File(dst,".complete");
+        File dst=new File(getFilesDir(),"engine-4ca8cb2-v020-r2"), marker=new File(dst,".complete");
         if(marker.isFile())return dst;
         dst.mkdirs();String prefix=dst.getCanonicalPath()+File.separator;
         long total=0;
@@ -118,6 +118,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);LinearLayout content=col();scroll.addView(content);body.addView(scroll,new LinearLayout.LayoutParams(-1,-1));
         switch(tab){
             case "Build":renderBuild(content);break;
+            case "Config":renderConfig(content);break;
             case "Oggetti":renderItems(content);break;
             case "Gemme":renderSkills(content);break;
             default:renderStats(content);
@@ -130,7 +131,7 @@ public final class MainActivity extends Activity {
     private void renderStats(LinearLayout l){
         JSONObject s=state.optJSONObject("stats"); if(s==null)return;
         section(l,"Calcoli originali");
-        String[][] keys={{"DPS del colpo","TotalDPS"},{"DPS combinato","CombinedDPS"},{"Full DPS (gruppi inclusi)","FullDPS"},{"Vita","Life"},{"Scudo energetico","EnergyShield"},{"Mana","Mana"},{"Spirit","Spirit"},{"EHP","TotalEHP"},{"Block effettivo %","EffectiveBlockChance"},{"Leech vita / s","LifeLeechGainRate"},{"Probabilità Shock %","ShockChance"},{"Effetto Shock %","ShockEffect"},{"Res. fuoco %","FireResist"},{"Res. freddo %","ColdResist"},{"Res. fulmine %","LightningResist"},{"Res. caos %","ChaosResist"},{"Armatura","Armour"},{"Evasione","Evasion"},{"Critico %","CritChance"}};
+        String[][] keys={{"DPS del colpo","TotalDPS"},{"DPS combinato","CombinedDPS"},{"Full DPS (gruppi inclusi)","FullDPS"},{"Vita","Life"},{"Scudo energetico","EnergyShield"},{"Mana","Mana"},{"Spirit","Spirit"},{"EHP","TotalEHP"},{"Block effettivo %","EffectiveBlockChance"},{"Leech vita / s","LifeLeechRateTotal"},{"Probabilità Shock sul colpo %","ShockChanceOnHit"},{"Moltiplicatore effetto Shock","ShockEffectMod"},{"Res. fuoco %","FireResist"},{"Res. freddo %","ColdResist"},{"Res. fulmine %","LightningResist"},{"Res. caos %","ChaosResist"},{"Armatura","Armour"},{"Evasione","Evasion"},{"Critico %","CritChance"}};
         for(String[] k:keys)statRow(l,k[0],number(s,k[1]));
         l.addView(txt("I valori assenti nel motore sono indicati con —. Risultati dipendenti dalla configurazione importata.",13,MUTED));
         l.addView(btn("Tutte le statistiche disponibili",()->{
@@ -152,6 +153,26 @@ public final class MainActivity extends Activity {
         l.addView(btn("Classe: "+state.optString("class"),()->choose("Classe (reset passive)",arr(state,"classes"),"name",o->change("class",obj("id",o.optInt("id"))))));
         l.addView(btn("Ascendancy: "+state.optString("ascendancy"),()->choose("Ascendancy",arr(state,"ascendancies"),"name",o->change("ascendancy",obj("id",o.optInt("id"))))));
         l.addView(txt("Configurazioni, oggetti e gemme vengono importati dal codice PoB. In questa versione gli URL e l'accesso account non sono supportati.",14,MUTED));
+    }
+    private void renderConfig(LinearLayout l){
+        section(l,"Configurazione combattimento");
+        JSONObject cfg=state.optJSONObject("config");
+        if(cfg==null)return;
+        String[] bosses={"None","Boss","Pinnacle","Uber"};
+        String[] labels={"Normale","Boss standard","Guardian / Pinnacle","Uber Pinnacle"};
+        String selected=cfg.optString("boss");
+        int idx=Arrays.asList(bosses).indexOf(selected);
+        l.addView(btn("Nemico: "+(idx>=0?labels[idx]:selected),()->new AlertDialog.Builder(this).setTitle("Tipo di nemico").setSingleChoiceItems(labels,idx,(d,i)->{d.dismiss();change("configBoss",obj("value",bosses[i]));}).setNegativeButton("Annulla",null).show()));
+        String[][] keys={{"Livello nemico","enemyLevel"},{"Resistenza al fuoco nemico %","enemyFireResist"},{"Resistenza al freddo nemico %","enemyColdResist"},{"Resistenza al fulmine nemico %","enemyLightningResist"},{"Resistenza al caos nemico %","enemyChaosResist"}};
+        for(String[] k:keys){
+            JSONObject v=cfg.optJSONObject(k[1]);if(v==null)continue;
+            String value=v.optBoolean("explicit")?v.optString("value"):"Automatico ("+v.optString("default","—")+")";
+            l.addView(btn(k[0]+": "+value,()->prompt(k[0]+" (vuoto = automatico)",v.optString("value",""),false,input->{
+                String t=input.trim();
+                try{change("configNumber",t.isEmpty()?obj("key",k[1],"clear",true):obj("key",k[1],"value",Integer.parseInt(t)));}
+                catch(NumberFormatException e){notifyError(new IllegalArgumentException("Inserire un numero intero"));}})));
+        }
+        l.addView(txt("Le altre opzioni e i blocchi di modificatori importati sono conservati nel salvataggio XML.",13,MUTED));
     }
     private File saves(){File f=new File(getFilesDir(),"builds");f.mkdirs();return f;}
     private void saveBuild(String name){
@@ -203,8 +224,20 @@ public final class MainActivity extends Activity {
         for(int i=0;i<n.stats.length();i++)text.append(n.stats.optString(i)).append("\n");
         text.append(n.allocated?"Allocato":n.reachable?"Raggiungibile · percorso "+n.pathLength:"Non raggiungibile");
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(n.name).setMessage(text).setNegativeButton("Chiudi",null);
-        if(!n.type.equals("ClassStart")&&!n.type.equals("AscendClassStart")&&(n.allocated||n.reachable))b.setPositiveButton(n.allocated?"Dealloca":"Alloca",(d,i)->change("toggleNode",obj("id",n.id)));
+        if(!n.type.equals("ClassStart")&&!n.type.equals("AscendClassStart")&&(n.allocated||n.reachable)){
+            b.setPositiveButton(n.allocated?"Dealloca":"Alloca",(d,i)->change("toggleNode",obj("id",n.id)));
+            b.setNeutralButton("Confronta",(d,i)->send("compareNode",obj("id",n.id),false,result->showNodeComparison(n,result)));
+        }
         b.show();
+    }
+    private void showNodeComparison(PassiveTreeView.Node n,JSONObject result){
+        JSONObject stats=result.optJSONObject("stats");
+        if(stats==null)return;
+        StringBuilder text=new StringBuilder("Anteprima del motore originale — nessuna modifica applicata.\n");
+        text.append("Percorso: ").append(result.optInt("pathLength")).append(" nodi\n\n");
+        String[][] keys={{"DPS","TotalDPS"},{"DPS combinato","CombinedDPS"},{"Full DPS","FullDPS"},{"EHP","TotalEHP"},{"Vita","Life"},{"Scudo energetico","EnergyShield"},{"Block %","EffectiveBlockChance"},{"Leech vita/s","LifeLeechRateTotal"},{"Shock sul colpo %","ShockChanceOnHit"},{"Res. fuoco %","FireResist"},{"Res. freddo %","ColdResist"},{"Res. fulmine %","LightningResist"}};
+        for(String[] k:keys){JSONObject v=stats.optJSONObject(k[1]);if(v!=null)text.append(String.format(Locale.ITALY,"%s: %,.2f → %,.2f (%+,.2f)\n",k[0],v.optDouble("before"),v.optDouble("after"),v.optDouble("delta")));}
+        showText(n.name+" · confronto",text.toString());
     }
     interface Choice {void select(JSONObject o);}
     private void choose(String title,JSONArray a,String field,Choice cb){
